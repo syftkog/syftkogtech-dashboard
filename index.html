@@ -35,6 +35,30 @@
   * { box-shadow: none !important; }
 }</style>
   <script type="text/javascript" src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <!-- Install as an app (Add to Home Screen) -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#070d1a">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SYFTKOG">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- HeyCatch analytics -->
+  <script type="module">
+    import { analytics } from 'https://esm.sh/@heycatch/sdk@0.8.6';
+    analytics.init({
+      projectKey: 'hck_pk_CN4_zuV95nxgQsy0sSNyqCPL_AOUzY07',
+      install: { framework: 'react', frameworkVersion: '18', agent: 'claude-code' },
+    });
+    window.heycatch = analytics;
+    window.dispatchEvent(new Event('heycatch-ready'));
+  </script>
+  <script>
+    window.withHeyCatch = function (fn) {
+      if (window.heycatch) fn(window.heycatch);
+      else window.addEventListener('heycatch-ready', function () { fn(window.heycatch); }, { once: true });
+    };
+  </script>
 </head>
 <body>
 <div id="root"></div>
@@ -115,6 +139,7 @@ function App(){
   };
 
   const handleLogout = () => {
+    window.withHeyCatch(hc => hc.resetIdentity());
     setUser(null); setScreen("login"); setAnalysis(null);
     setInputData(""); setLoginEmail(""); setLoginPass("");
   };
@@ -131,6 +156,7 @@ function App(){
       const data = await res.json();
       if(!res.ok){ throw new Error(data.error || "Analysis failed"); }
       setAnalysis(data);
+      window.withHeyCatch(hc => hc.trackEvent("analysis_completed", { health_score: data.healthScore }));
       setActiveTab("insights");
       setScreen("report");
     }catch(err){
@@ -143,6 +169,7 @@ function App(){
     const newReport = { id: Date.now(), title, date: Date.now(), analysis, inputData, healthScore: analysis.healthScore };
     saveReports([newReport, ...reports]);
     setSaved(true); setReportTitle("");
+    window.withHeyCatch(hc => hc.trackEvent("report_saved", { health_score: analysis.healthScore }));
   };
 
   const deleteReport = id => saveReports(reports.filter(r=>r.id!==id));
@@ -396,11 +423,23 @@ ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
 </script>
   <script>
   if (window.netlifyIdentity) {
+    var identifyForHeyCatch = function (user) {
+      if (!user) return;
+      window.withHeyCatch(function (hc) {
+        hc.setIdentity(user.id, {
+          email: user.email,
+          name: (user.user_metadata && user.user_metadata.full_name) || user.email
+        });
+      });
+    };
     window.netlifyIdentity.on("init", user => {
       if (!user) {
         window.netlifyIdentity.open();
       }
+      identifyForHeyCatch(user);
     });
+    window.netlifyIdentity.on("login", identifyForHeyCatch);
+    window.netlifyIdentity.on("logout", () => window.withHeyCatch(hc => hc.resetIdentity()));
   }
 </script>
 </body>
