@@ -148,9 +148,12 @@ function App(){
     if(!inputData.trim()){ setError("Please enter business data before analyzing."); return; }
     setError(""); setLoading(true); setAnalysis(null); setSaved(false);
     try{
+      const headers = {"Content-Type":"application/json"};
+      const idUser = window.netlifyIdentity && window.netlifyIdentity.currentUser();
+      if (idUser) { headers.Authorization = "Bearer " + await idUser.jwt(); }
       const res = await fetch("/.netlify/functions/analyze",{
         method:"POST",
-        headers:{"Content-Type":"application/json"},
+        headers,
         body: JSON.stringify({ data: inputData })
       });
       const data = await res.json();
