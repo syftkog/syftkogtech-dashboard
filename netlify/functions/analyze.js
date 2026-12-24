@@ -1,12 +1,15 @@
 // SYFTKOGTECH — serverless function
 // Keeps your API key secret on the server. The browser never sees it.
 
-const { getStore } = require("@netlify/blobs");
+const { connectLambda, getStore } = require("@netlify/blobs");
 
 // Each signed-in user gets this many analyses during the trial.
 const TRIAL_LIMIT = 2; // TEMPORARY for testing, set back to 50 before merging
 
 exports.handler = async (event, context) => {
+  // Connect this function to Netlify Blobs before using a store.
+  connectLambda(event);
+
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: JSON.stringify({ error: "Method not allowed" }) };
   }
