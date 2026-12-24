@@ -4,7 +4,7 @@
 const { connectLambda, getStore } = require("@netlify/blobs");
 
 // Each signed-in user gets this many analyses during the trial.
-const TRIAL_LIMIT = 2; // TEMPORARY for testing, set back to 50 before merging
+const TRIAL_LIMIT = 50;
 
 exports.handler = async (event, context) => {
   // Connect this function to Netlify Blobs before using a store.
