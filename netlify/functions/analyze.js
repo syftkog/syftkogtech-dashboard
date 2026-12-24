@@ -1,6 +1,11 @@
 // SYFTKOGTECH — serverless function
 // Keeps your API key secret on the server. The browser never sees it.
 
+const { getStore } = require("@netlify/blobs");
+
+// Each signed-in user gets this many analyses during the trial.
+const TRIAL_LIMIT = 50;
+
 exports.handler = async (event, context) => {
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: JSON.stringify({ error: "Method not allowed" }) };
@@ -11,6 +16,18 @@ exports.handler = async (event, context) => {
   const user = context && context.clientContext && context.clientContext.user;
   if (!user) {
     return { statusCode: 401, body: JSON.stringify({ error: "Please sign in to run an analysis." }) };
+  }
+
+  // Count analyses per user. The counter is checked before calling Claude
+  // and only increases after a successful analysis.
+  const usage = getStore("usage");
+  const usageKey = "trial:" + String(user.email || "").toLowerCase();
+  const record = (await usage.get(usageKey, { type: "json" })) || { count: 0 };
+  if (record.count >= TRIAL_LIMIT) {
+    return {
+      statusCode: 429,
+      body: JSON.stringify({ error: "You have used all " + TRIAL_LIMIT + " trial analyses for this account." }),
+    };
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -94,6 +111,8 @@ healthScore is 0-100. Be direct and specific — every insight must reference th
         body: JSON.stringify({ error: "The analysis came back malformed. Please run it again." }),
       };
     }
+
+    await usage.setJSON(usageKey, { count: record.count + 1 });
 
     return {
       statusCode: 200,
