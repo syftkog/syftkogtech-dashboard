@@ -1,9 +1,16 @@
 // SYFTKOGTECH — serverless function
 // Keeps your API key secret on the server. The browser never sees it.
 
-exports.handler = async (event) => {
+exports.handler = async (event, context) => {
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: JSON.stringify({ error: "Method not allowed" }) };
+  }
+
+  // Only signed-in Netlify Identity users may run an analysis.
+  // Netlify fills in clientContext.user from the Bearer token the browser sends.
+  const user = context && context.clientContext && context.clientContext.user;
+  if (!user) {
+    return { statusCode: 401, body: JSON.stringify({ error: "Please sign in to run an analysis." }) };
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
