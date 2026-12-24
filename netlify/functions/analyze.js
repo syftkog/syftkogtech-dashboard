@@ -3,8 +3,14 @@
 
 const { connectLambda, getStore } = require("@netlify/blobs");
 
-// Each signed-in user gets this many analyses during the trial.
-const TRIAL_LIMIT = 50;
+// Analysis limits by plan. "monthly" plans reset on the 1st (UTC);
+// "trial" is a total for the whole trial. A plan is set per user in
+// Netlify Identity (app_metadata.plan). Users with no plan get "trial".
+const PLAN_LIMITS = {
+  trial: { limit: 50, monthly: false },
+  insights: { limit: 50, monthly: true },
+  growth: { limit: 500, monthly: true },
+};
 
 exports.handler = async (event, context) => {
   // Connect this function to Netlify Blobs before using a store.
@@ -21,16 +27,24 @@ exports.handler = async (event, context) => {
     return { statusCode: 401, body: JSON.stringify({ error: "Please sign in to run an analysis." }) };
   }
 
+  // Work out this user's plan and limit. Unknown plans fall back to trial.
+  const requestedPlan = user.app_metadata && user.app_metadata.plan;
+  const plan = PLAN_LIMITS[requestedPlan] ? requestedPlan : "trial";
+  const { limit, monthly } = PLAN_LIMITS[plan];
+  const email = String(user.email || "").toLowerCase();
+  const usageKey = monthly
+    ? plan + ":" + email + ":" + new Date().toISOString().slice(0, 7)
+    : "trial:" + email;
+
   // Count analyses per user. The counter is checked before calling Claude
   // and only increases after a successful analysis.
   const usage = getStore("usage");
-  const usageKey = "trial:" + String(user.email || "").toLowerCase();
   const record = (await usage.get(usageKey, { type: "json" })) || { count: 0 };
-  if (record.count >= TRIAL_LIMIT) {
-    return {
-      statusCode: 429,
-      body: JSON.stringify({ error: "You have used all " + TRIAL_LIMIT + " trial analyses for this account." }),
-    };
+  if (record.count >= limit) {
+    const message = monthly
+      ? "You have used all " + limit + " analyses for this month. Your limit resets on the 1st."
+      : "You have used all " + limit + " trial analyses for this account.";
+    return { statusCode: 429, body: JSON.stringify({ error: message }) };
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
