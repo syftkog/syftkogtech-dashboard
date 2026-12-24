@@ -4,7 +4,7 @@
 const { getStore } = require("@netlify/blobs");
 
 // Each signed-in user gets this many analyses during the trial.
-const TRIAL_LIMIT = 50;
+const TRIAL_LIMIT = 2; // TEMPORARY for testing, set back to 50 before merging
 
 exports.handler = async (event, context) => {
   if (event.httpMethod !== "POST") {
