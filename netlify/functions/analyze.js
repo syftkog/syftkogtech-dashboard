@@ -28,7 +28,10 @@ exports.handler = async (event, context) => {
   }
 
   // Work out this user's plan and limit. Unknown plans fall back to trial.
-  const requestedPlan = user.app_metadata && user.app_metadata.plan;
+  // The plan is set as a Netlify Identity role (e.g. "insights"). Falls back to app_metadata.plan.
+  const roles = (user.app_metadata && Array.isArray(user.app_metadata.roles)) ? user.app_metadata.roles : [];
+  const fromRole = roles.find((r) => PLAN_LIMITS[r] && r !== "trial");
+  const requestedPlan = fromRole || (user.app_metadata && user.app_metadata.plan);
   const plan = PLAN_LIMITS[requestedPlan] ? requestedPlan : "trial";
   const { limit, monthly } = PLAN_LIMITS[plan];
   const email = String(user.email || "").toLowerCase();
