@@ -110,6 +110,20 @@ function App(){
   const [viewingReport,setViewingReport] = useState(null);
   const [saved,setSaved] = useState(false);
 
+  // Restore the signed-in user after a page reload, so the header and Sign Out show.
+  useEffect(()=>{
+    const idUser = window.netlifyIdentity && window.netlifyIdentity.currentUser();
+    if(idUser && !user){
+      setUser({
+        name: (idUser.user_metadata && idUser.user_metadata.full_name) || idUser.email,
+        email: String(idUser.email || "").toLowerCase(),
+        role: "client",
+        company: "",
+      });
+      setScreen("dashboard");
+    }
+  },[]);
+
   useEffect(()=>{
     if(user){
       try{ setReports(JSON.parse(localStorage.getItem("reports_"+user.email)||"[]")); }
@@ -140,6 +154,7 @@ function App(){
 
   const handleLogout = () => {
     window.withHeyCatch(hc => hc.resetIdentity());
+    if (window.netlifyIdentity) window.netlifyIdentity.logout();
     setUser(null); setScreen("login"); setAnalysis(null);
     setInputData(""); setLoginEmail(""); setLoginPass("");
   };
